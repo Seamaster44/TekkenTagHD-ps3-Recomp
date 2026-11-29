@@ -136,3 +136,5 @@ runtime/spu/tests/build_diff/
 *.lib
 *.zip
 *.7z
+
+/dist/
