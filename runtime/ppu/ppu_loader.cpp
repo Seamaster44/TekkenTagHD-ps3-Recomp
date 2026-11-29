@@ -974,6 +974,12 @@ extern "C" void ppu_report_guest_lrs(void)
         fprintf(stderr, "[WATCHDOG]   guest-tid %-3u lr=0x%08X  r3=0x%08X sp=0x%08X\n",
                 (unsigned)c->thread_id, (uint32_t)c->lr,
                 (uint32_t)c->gpr[3], (uint32_t)c->gpr[1]);
+        if ((uint32_t)c->lr == 0x00031410u) {
+            uint32_t a = (uint32_t)c->gpr[31] + 0x24u;
+            fprintf(stderr,
+                "[TASKWATCH] addr=0x%08X state=%u r30=0x%08X\n",
+                a, vm_read32(a), (uint32_t)c->gpr[30]);
+        }
         { extern void ppu_dump_guest_stack(ppu_context*, const char*);
           ppu_dump_guest_stack(c, "watchdog"); }
         /* With BCTRL_RING armed, follow it with that thread's recent INDIRECT
@@ -1865,6 +1871,30 @@ uint8_t  vm_read8 (uint64_t a) { if (vm_oob((uint32_t)a,1)) return 0; vm_hotmap(
      *
      * Every width shares one window so a byte-at-a-time strcmp is caught as
      * readily as a word load. */
+
+    if ((uint32_t)a == 0x15u) {
+        static PPU_THREAD_LOCAL int once = 0;
+        if (once++ < 20 && g_active_ctx) {
+            fprintf(stderr,
+                "[NULLREAD8] addr=%08X cia=%08X lr=%08X "
+                "r3=%08llX r4=%08llX r5=%08llX "
+                "r6=%08llX r7=%08llX r8=%08llX "
+                "r9=%08llX r10=%08llX r11=%08llX\n",
+                (uint32_t)a, (uint32_t)g_active_ctx->cia,
+                (uint32_t)g_active_ctx->lr,
+                (unsigned long long)g_active_ctx->gpr[3],
+                (unsigned long long)g_active_ctx->gpr[4],
+                (unsigned long long)g_active_ctx->gpr[5],
+                (unsigned long long)g_active_ctx->gpr[6],
+                (unsigned long long)g_active_ctx->gpr[7],
+                (unsigned long long)g_active_ctx->gpr[8],
+                (unsigned long long)g_active_ctx->gpr[9],
+                (unsigned long long)g_active_ctx->gpr[10],
+                (unsigned long long)g_active_ctx->gpr[11]);
+            fflush(stderr);
+        }
+    }
+
     ppu_rwatch_hit((uint32_t)a, 1, __builtin_return_address(0));
     { static PPU_THREAD_LOCAL uint32_t last=0xFFFFFFFFu; static PPU_THREAD_LOCAL uint32_t n=0;
       if ((uint32_t)a==last) { if (++n==200000) {

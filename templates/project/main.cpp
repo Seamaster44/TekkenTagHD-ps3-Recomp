@@ -124,7 +124,7 @@ unsigned cellGcm_flip_request_count(void);
  * path anywhere else -- the same selection runtime/host/host_posix.c and the
  * toolkit's boot harness make. All three expose the same three entry points,
  * so the frame clock below is backend-agnostic. */
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(PS3RECOMP_RSX_VULKAN)
 extern "C" int  rsx_d3d12_backend_init(uint32_t w, uint32_t h, const char* title);
 extern "C" void rsx_d3d12_backend_present(void);
 extern "C" int  rsx_d3d12_backend_pump_messages(void);
@@ -282,6 +282,7 @@ static DWORD WINAPI frame_clock(LPVOID)
  * -----------------------------------------------------------------------*/
 /* Derive the directory holding PS3_GAME from the EBOOT path
  * <root>/PS3_GAME/USRDIR/EBOOT.elf -> <root>. $PS3_VFS_ROOT overrides. */
+extern "C" void cellGame_init_from_paramsfo(const char*);
 static char s_vfs_root[1024];
 
 static void derive_vfs_root(const char* eboot)
@@ -426,6 +427,8 @@ static void port_extension_stop_once(void)
     if (auto stop = port_extension()->stop) stop();
 }
 
+extern "C" void ppu_report_guest_lrs(void);
+
 int main(int argc, char** argv)
 {
     if (argc < 2) {
@@ -459,6 +462,9 @@ int main(int argc, char** argv)
     }
 
     derive_vfs_root(argv[1]);
+    char sfo[1100];
+    snprintf(sfo, sizeof(sfo), "%s/PARAM.SFO", ppu_vfs_root);
+    cellGame_init_from_paramsfo(sfo);
     printf("[boot] VFS root: %s\n", ppu_vfs_root);
 
     ppu_recomp_register();   /* lifted function table -> address map */
@@ -483,6 +489,14 @@ int main(int argc, char** argv)
      * below the top, say) gets the stack it really runs on. */
     g_ppu_main_stack_addr = STACK_TOP - STACK_SIZE;
     g_ppu_main_stack_size = STACK_SIZE;
+
+    CreateThread(NULL, 0, [](LPVOID) -> DWORD {
+        for (;;) {
+            Sleep(10000);
+            ppu_report_guest_lrs();
+        }
+        return 0;
+    }, NULL, 0, NULL);
 
     int rc = run_guest(entry, STACK_TOP);
     printf("\n[boot] ppu_run returned %d (entry function unwound)\n", rc);

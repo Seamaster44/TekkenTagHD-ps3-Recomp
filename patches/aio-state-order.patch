@@ -1,0 +1,18 @@
+diff --git a/templates/project/recompiled/ppu_recomp_000.cpp b/templates/project/recompiled/ppu_recomp_000.cpp
+index a5447c57..db5e02d7 100644
+--- a/templates/project/recompiled/ppu_recomp_000.cpp
++++ b/templates/project/recompiled/ppu_recomp_000.cpp
+@@ -380197,12 +380197,11 @@ loc_001620A8:
+         vm_write64(ctx->gpr[18] + 0x20, ctx->gpr[31]);
+         ctx->gpr[29] = (int64_t)(int32_t)ctx->gpr[27];
+         vm_write64(ctx->gpr[18] + 0x18, ctx->gpr[29]);
+-        ctx->lr = 0x00162114; func_0024A238(ctx); DRAIN_TRAMPOLINE(ctx);
++        vm_write32(ctx->gpr[31] + 0x24, 2); ctx->lr = 0x00162114; func_0024A238(ctx); DRAIN_TRAMPOLINE(ctx);
+         ctx->gpr[2] = 0x00328398ULL; /*TOCFIX ld r2,N(r1)*/
+ loc_00162118:
+         ctx->gpr[30] = (int64_t)(int32_t)(2);
+         ctx->gpr[8] = (int64_t)(int32_t)(1);
+-        vm_write32(ctx->gpr[31] + 0x24, ctx->gpr[30]);
+         goto loc_00161E98;
+ loc_00162128:
+         ctx->gpr[12] = vm_read32(ctx->gpr[30] + 0x10);

@@ -115,3 +115,24 @@ fw_spu/
 
 # SPU differential test build products (runtime/spu/tests/build_diff_test.sh)
 runtime/spu/tests/build_diff/
+
+# Tekken HD local files
+/build/
+/gamedata/
+/templates/project/recompiled/
+/templates/project/spu/
+/spu_images/
+/spu_recompiled/
+*.bak
+*.log
+*.exe
+*.dll
+*.elf
+*.self
+*.pkg
+*.bin
+*.pdb
+*.obj
+*.lib
+*.zip
+*.7z
