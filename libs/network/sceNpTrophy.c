@@ -365,8 +365,19 @@ s32 sceNpTrophyRegisterContext(SceNpTrophyContext context,
      * point. Registration status is synchronous; its terminal notification is
      * delivered through sysutil polling, after the HLE storage load completes.
      * Intermediate firmware installation progress is not simulated here. */
-    g_ps3_guest_caller(statusCb, (u32)context, SCE_NP_TROPHY_STATUS_INSTALLED,
-                       0, 0, arg, 0, 0, 0);
+    uint64_t cb_result = 0;
+    if (!ppu_guest_call_ct_checked(
+            vm_read32(statusCb), vm_read32(statusCb + 4),
+            (u32)context, SCE_NP_TROPHY_STATUS_INSTALLED,
+            0, 0, arg, 0, 0, 0, &cb_result)) {
+        s_contexts[context].registered = 0;
+        return SCE_NP_TROPHY_ERROR_UNKNOWN;
+    }
+
+    if ((int32_t)cb_result < 0) {
+        s_contexts[context].registered = 0;
+        return (s32)0x8002290Fu;
+    }
     if (!s_trophy_initialized) return SCE_NP_TROPHY_ERROR_NOT_INITIALIZED;
     if (!s_contexts[context].in_use) return SCE_NP_TROPHY_ERROR_INVALID_CONTEXT;
     if (!s_handles[handle].in_use) return SCE_NP_TROPHY_ERROR_INVALID_HANDLE;

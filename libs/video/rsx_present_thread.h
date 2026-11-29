@@ -99,6 +99,15 @@ static inline void rsx_present_thread_unsupported(const char *backend, const cha
 }
 
 #if defined(_WIN32)
+#include <windows.h>
+
+static inline uint64_t rsx_present_thread_now(void)
+{
+    LARGE_INTEGER counter, freq;
+    QueryPerformanceCounter(&counter);
+    QueryPerformanceFrequency(&freq);
+    return (uint64_t)((double)counter.QuadPart * 1e9 / (double)freq.QuadPart);
+}
 
 typedef struct rsx_present_thread rsx_present_thread;
 static inline rsx_present_thread *rsx_present_thread_create(const rsx_present_hooks *hooks, uint32_t depth)

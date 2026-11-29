@@ -175,7 +175,15 @@ s32 cellRescSetDsts(u32 displayMode, const CellRescDsts* dsts)
     return CELL_OK;
 }
 
-s32 cellRescSetConvertAndFlip(s32 index)
+s32 cellRescSetWaitFlip(void* ctx)
+{
+    (void)ctx;
+    extern void cellGcmSetWaitFlip(void);
+    cellGcmSetWaitFlip();
+    return CELL_OK;
+}
+
+s32 cellRescSetConvertAndFlip(void* ctx, s32 index)
 {
     if (!s_initialized)
         return (s32)CELL_RESC_ERROR_NOT_INITIALIZED;
@@ -196,6 +204,22 @@ s32 cellRescSetConvertAndFlip(s32 index)
     extern s32 cellGcmSetFlipCommand(u32 bufferId);
     extern u32 cellGcm_display_buffer_count(void);
     u32 nbuf = cellGcm_display_buffer_count();
+
+    if (index >= 0 && index < 8 && s_src[index].width &&
+        s_src[index].height && s_src[index].pitch) {
+        static int resc_scanout = 0;
+        if (!nbuf || resc_scanout) {
+            extern s32 cellGcmSetDisplayBuffer(u32, u32, u32, u32, u32);
+            if (cellGcmSetDisplayBuffer(0,
+                s_src[index].offset,
+                s_src[index].pitch,
+                s_src[index].width,
+                s_src[index].height) == CELL_OK) {
+                resc_scanout = 1;
+                nbuf = cellGcm_display_buffer_count();
+            }
+        }
+    }
     if (nbuf) {
         cellGcmSetFlipCommand(s_flip_target % nbuf);
         s_flip_target = (u32)((s_flip_target + 1) % nbuf);

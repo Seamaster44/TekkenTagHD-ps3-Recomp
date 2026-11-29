@@ -2969,6 +2969,17 @@ void spu_indirect_branch(spu_context* ctx)
               if (PS3_LOG_FIRST(_n, 8))
                   fprintf(stderr, "[spu] img=%d interpreting unlifted LS 0x%05X "
                           "(runtime-loaded code)\n", ctx->image_id, p);
+              if (ctx->image_id == 1 && p == 0x33190) {
+                  static int dumped = 0;
+                  if (!dumped) {
+                      FILE* f = fopen("ttt_spu_ls.bin", "wb");
+                      if (f) {
+                          fwrite(ctx->ls, 1, SPU_LS_SIZE, f);
+                          fclose(f);
+                          dumped = 1;
+                      }
+                  }
+              }
               spu_interp_run(ctx, p);
               return;
           } }

@@ -4278,7 +4278,7 @@ static VkImageView vk_eng_dummy_2d_view(void)
 #define VK_EB_IB_BYTES   (16u << 20)
 #define VK_EB_UB_BYTES   (32u << 20)
 #define VK_EB_SB_BYTES   (64u << 20)   /* texture upload staging */
-#define VK_EB_MAX_SETS   1024u
+#define VK_EB_MAX_SETS   2048u
 
 static struct {
     int              on;            /* -1 undecided, 0 off, 1 on */
@@ -4377,7 +4377,7 @@ static void vk_eng_flush(void)
     vk_submit_and_wait();
     s_eb.vb_head = s_eb.ib_head = s_eb.ub_head = s_eb.sb_head = 0;
     if (s_eb.sets) { pvkResetDescriptorPool(s_vk.device, s_eb.pool, 0); s_eb.sets = 0; }
-    if ((++s_eb.flushes & 0x3FFFu) == 0)
+    if ((++s_eb.flushes & 0x7Fu) == 0)
         VK_LOG("draw batching: %llu draws in %llu submissions\n", s_eb.draws, s_eb.flushes);
 }
 

@@ -227,16 +227,16 @@ static int pad_key_down(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0;
 #define PADKEY_DOWN VK_DOWN
 #define PADKEY_LEFT VK_LEFT
 #define PADKEY_RIGHT VK_RIGHT
-#define PADKEY_Z 'Z'
-#define PADKEY_X 'X'
-#define PADKEY_A 'A'
-#define PADKEY_S 'S'
-#define PADKEY_Q 'Q'
-#define PADKEY_W 'W'
-#define PADKEY_1 '1'
+#define PADKEY_Z 'T'
+#define PADKEY_X 'U'
+#define PADKEY_A 'G'
+#define PADKEY_S 'J'
+#define PADKEY_Q 'K'
+#define PADKEY_W 'I'
+#define PADKEY_1 '4'
 #define PADKEY_2 '2'
-#define PADKEY_RETURN VK_RETURN
-#define PADKEY_TAB VK_TAB
+#define PADKEY_RETURN '3'
+#define PADKEY_TAB '1'
 #elif defined(__APPLE__) && !defined(PS3RECOMP_PAD_KEYBOARD_SDL)
 /* macOS: virtual key codes (Carbon HIToolbox/Events.h kVK_*), polled with CGEventSourceKeyState,
  * which needs no event tap and no window. "Focused" is NSApplication.isActive of this process,
@@ -334,10 +334,8 @@ static void pad_poll_keyboard(void)
 
     hs->buttons   = btns;
     hs->connected = 1;
-    hs->analog_lx = (u8)((btns & CELL_PAD_CTRL_LEFT) ? 0 :
-                         (btns & CELL_PAD_CTRL_RIGHT) ? 255 : 128);
-    hs->analog_ly = (u8)((btns & CELL_PAD_CTRL_UP) ? 0 :
-                         (btns & CELL_PAD_CTRL_DOWN) ? 255 : 128);
+    hs->analog_lx = 128;
+    hs->analog_ly = 128;
     hs->analog_rx = hs->analog_ry = 128;
     hs->trigger_l2 = (u8)((btns & CELL_PAD_CTRL_L2) ? 255 : 0);
     hs->trigger_r2 = (u8)((btns & CELL_PAD_CTRL_R2) ? 255 : 0);
