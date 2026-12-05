@@ -138,3 +138,37 @@ runtime/spu/tests/build_diff/
 *.7z
 
 /dist/
+
+# Local game data and generated files
+*.elf
+*.self
+*.sprx
+*.pkg
+*.rap
+*.rif
+*.sdat
+*.edat
+*.iso
+*.pup
+*.oma
+*.raw
+*.mp4
+*.wav
+*.exe
+*.dll
+*.log
+*.bak
+Opening*
+opening_*.png
+PowerShell_History*
+PowerShell_Session*
+Checkpoint*.txt
+ttt_spu_ls.bin
+dev_hdd0/
+dev_flash/
+build/
+dist/
+out/
+.venv/
+gamedata/
+payload/

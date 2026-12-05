@@ -27,11 +27,27 @@ static void callback(u32 opd, u64 context, u64 status, u64 completed, u64 total,
     assert(!completed && !total && !a && !b && !c);
     assert(status == (calls ? 8 : 3)); calls++;
 }
+/* Standalone test implementation of the resolved guest callback. */
+int ppu_guest_call_ct_checked(uint32_t code, uint32_t toc,
+    uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
+    uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
+    uint64_t* result)
+{
+    if (result) *result = 0;
+    if (!g_ps3_guest_caller) return 0;
+    assert(code == 0x1234 && toc == 0x5678);
+    g_ps3_guest_caller(0x300, a0, a1, a2, a3,
+                       a4, a5, a6, a7);
+    return 1;
+}
+
 int main(void)
 {
     char root[] = "/tmp/ps3recomp-trophy-XXXXXX";
     assert(mkdtemp(root));
     vm_base = calloc(1, 65536); assert(vm_base);
+    vm_write32(0x300, 0x1234);
+    vm_write32(0x304, 0x5678);
     strcpy((char*)vm_base + 0x400, root);
     sceNpTrophySetStoragePath((void*)0x400);
     memcpy(vm_base + 0x100, "NPWR00000", 10);

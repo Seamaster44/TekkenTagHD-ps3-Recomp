@@ -1,11 +1,6 @@
-﻿# TekkenTagHD-ps3-Recomp
+# Tekken Tag Tournament HD - Native PC Port
 
-Native Windows PC recompilation of Tekken Tag Tournament HD (PS3).
-
-Based on PS3Recomp by sp00nznet.
-
-## Current version
-v0.1.0-alpha
+Tekken Tag HD (TTT HD) for Windows PC using PS3 static recompilation. Vulkan graphics, 60 FPS target, cinematic and audio support, keyboard and gamepad controls, and automated installation with ChatGPT.
 
 ## Features
 - Native Windows x64 execution
@@ -91,3 +86,98 @@ Users must provide their own legally obtained game files.
 This repository does not distribute copyrighted game packages,
 original game executables, firmware or game assets.
 
+
+## CinemaFix and NextGen Launcher
+
+Development update:
+
+- Improved cinematic playback and audio synchronization.
+- Vulkan rendering and frame pacing improvements.
+- Independent Player 1 and Player 2 controls.
+- Configurable keyboard and gamepad mappings.
+- Portable game and firmware paths.
+- Automatic NTFS junction management.
+- Optional shared ATRAC decoder library.
+- Automatic FFmpeg runtime download with SHA256 verification.
+- Windows installer with selectable installation directory.
+
+### Shared ATRAC configuration
+
+Enable these options in the existing CMake build configuration:
+
+    -DPS3RECOMP_ATRAC_LGPL=ON
+    -DPS3RECOMP_ATRAC_SHARED=ON
+    -DPORT_ENABLE_SPU=ON
+
+### Build the Windows launcher
+
+    powershell -ExecutionPolicy Bypass -File launcher/NextGen/Build.ps1
+
+### Build a local installer
+
+    powershell -ExecutionPolicy Bypass -File packaging/NextGen/Build.ps1 -Engine "PATH_TO_ENGINE_EXE" -AtracDll "PATH_TO_ATRAC_DLL"
+
+The installer requires locally built engine binaries.
+Game files, firmware and FFmpeg binaries are not included
+in the installer source package.
+
+Users must provide their own lawfully obtained game and
+firmware files.
+
+The Windows launcher has been rebuilt successfully.
+The complete engine rebuild from this repository update
+still requires verification.
+
+This is an unofficial development project.
+
+
+## Automated Windows Build
+
+[Build Guide](BUILD_GUIDE.md) | [AI Build Guide](AI_BUILD_GUIDE.md) | [Dependencies](DEPENDENCIES.md) | [Validation](BUILD_VALIDATION.md)
+
+Manual clean build passed gameplay testing. Automated engine build and clean installer gameplay tests passed on 2026-12-05. Independent clean-machine validation remains pending.
+
+## How to Install
+
+### Install and Build with ChatGPT
+
+Open [ChatGPT](https://chatgpt.com/) and copy the following prompt:
+
+> Help me build and install Tekken Tag Tournament HD as a native Windows x64 application using this repository:
+>
+> https://github.com/Seamaster44/TekkenTagHD-ps3-Recomp/tree/update/cinemafix-v5
+>
+> Read BUILD_GUIDE.md, AI_BUILD_GUIDE.md, DEPENDENCIES.md and BUILD_VALIDATION.md.
+>
+> Guide me through the automated PowerShell build process using my own legally obtained NPUB30590 game files and PS3 firmware.
+>
+> Help me install dependencies, generate PPU/SPU code, compile the engine, build Setup.exe and Play.exe, and create the Windows installer.
+>
+> Provide consolidated PowerShell commands, verify each build result and troubleshoot errors.
+
+After building and installing:
+
+1. Open Setup.exe.
+2. Configure your game and firmware paths.
+3. Configure keyboard and gamepad controls.
+4. Launch the game with Play.exe.
+
+Developer-tested performance: 57-61 FPS with working cinematics, audio and controls.
+
+System-level development tools must be installed separately. Game and firmware files are not included. Independent clean-machine validation remains pending.
+
+See [Build Guide](BUILD_GUIDE.md) and [AI Build Guide](AI_BUILD_GUIDE.md) for details.
+
+## Platform Support and Validation
+
+- Windows x64: developer-tested, 8/8 gameplay checks passed.
+- Performance: 57-61 FPS on the developer's test system.
+- Opening cinematics, audio, keyboard and gamepad: working.
+- Windows Debug and Release CI: passing.
+- Linux Vulkan CI: passing.
+- Linux and macOS gameplay: not validated.
+- Six Linux/macOS CI checks remain failing.
+- Independent clean-machine validation remains pending.
+
+This project currently targets Windows x64.
+Game files, firmware and generated game executables are not included.

@@ -2916,7 +2916,12 @@ void spu_indirect_branch(spu_context* ctx)
                 if (PS3_LOG_FIRST(_n, 8))
                     fprintf(stderr, "[spu] img=%d exit: synthesised stop 0x%04X at LS 0x%05X\n",
                             ctx->image_id, ctx->stop_code, p0);
-                spu_halt(ctx);
+                fprintf(stderr, "[AUDIO TRACE] LR=0x%05X PCs:", ctx->gpr[0]._u32[0] & SPU_LS_MASK);
+for (unsigned q = 0; q < 8; q++)
+    fprintf(stderr, " 0x%05X", g_spu_pch[(g_spu_pch_n + q) & 7u]);
+fprintf(stderr, "\n");
+fflush(stderr);
+spu_halt(ctx);
                 return;
             }
         }

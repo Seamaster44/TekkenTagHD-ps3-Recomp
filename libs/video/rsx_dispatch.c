@@ -329,6 +329,25 @@ void rsx_dispatch_method(rsx_dispatch* rsx, u32 method, u32 arg)
     }
     rsx->seen[idx]++;
     rsx->regs[idx] = arg;
+    /* Transform constant upload window: word i of the burst writes
+     * constants[VP_UPLOAD_CONST_ID + i/4][i%4]; the load pointer does NOT
+     * advance. */
+    if (method >= M_VP_UPLOAD_CONST && method < M_VP_UPLOAD_CONST + 32 * 4) {
+        const u32 word = (method - M_VP_UPLOAD_CONST) >> 2;
+        const u32 slot = rsx->regs[M_VP_UPLOAD_CONST_ID >> 2] + (word >> 2);
+        if (slot < RSX_DSP_NUM_CONSTANTS)
+            rsx->constants[slot][word & 3] = arg;
+        /* RSX_CONST_LOG=<lo>,<hi>: every transform-constant upload into that
+         * slot range (first 400) -- what a shader's constants really were. */
+        { static int lo = -2, hi = 0, n = 0;
+          if (lo == -2) { const char* e = getenv("RSX_CONST_LOG"); lo = -1;
+                          if (e) sscanf(e, "%d,%d", &lo, &hi); }
+          if (lo >= 0 && (int)slot >= lo && (int)slot <= hi && n < 400) { n++;
+              fprintf(stderr, "[const-load] c[%u].%c = 0x%08X (method 0x%04X id=%u)\n", slot,
+                      "xyzw"[word & 3], arg, method, rsx->regs[M_VP_UPLOAD_CONST_ID >> 2]); } }
+        return;
+    }
+
     if ((method >= 0x1500 && method < 0x1A00) || (method >= 0x1E40 && method < 0x1E80) ||
         (method >= 0x0A80 && method < 0x0B00))
         vtx_const_fold(rsx, method, arg);
@@ -363,25 +382,6 @@ void rsx_dispatch_method(rsx_dispatch* rsx, u32 method, u32 arg)
             rsx->vp[pos] = arg;
         if (lane == 3)
             (*load)++;
-        return;
-    }
-
-    /* Transform constant upload window: word i of the burst writes
-     * constants[VP_UPLOAD_CONST_ID + i/4][i%4]; the load pointer does NOT
-     * advance. */
-    if (method >= M_VP_UPLOAD_CONST && method < M_VP_UPLOAD_CONST + 32 * 4) {
-        const u32 word = (method - M_VP_UPLOAD_CONST) >> 2;
-        const u32 slot = rsx->regs[M_VP_UPLOAD_CONST_ID >> 2] + (word >> 2);
-        if (slot < RSX_DSP_NUM_CONSTANTS)
-            rsx->constants[slot][word & 3] = arg;
-        /* RSX_CONST_LOG=<lo>,<hi>: every transform-constant upload into that
-         * slot range (first 400) -- what a shader's constants really were. */
-        { static int lo = -2, hi = 0, n = 0;
-          if (lo == -2) { const char* e = getenv("RSX_CONST_LOG"); lo = -1;
-                          if (e) sscanf(e, "%d,%d", &lo, &hi); }
-          if (lo >= 0 && (int)slot >= lo && (int)slot <= hi && n < 400) { n++;
-              fprintf(stderr, "[const-load] c[%u].%c = 0x%08X (method 0x%04X id=%u)\n", slot,
-                      "xyzw"[word & 3], arg, method, rsx->regs[M_VP_UPLOAD_CONST_ID >> 2]); } }
         return;
     }
 

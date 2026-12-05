@@ -163,6 +163,51 @@ static mutex_t       s_audio_mutex;
 /* Output mix buffer (stereo, one block worth) */
 static float s_mix_buffer[CELL_AUDIO_BLOCK_SAMPLES * 2];
 
+#ifdef _WIN32
+#define MOVIE_PCM_CAPACITY (48000 * 2)
+
+static SRWLOCK movie_pcm_lock = SRWLOCK_INIT;
+static float movie_pcm[MOVIE_PCM_CAPACITY * 2];
+static unsigned movie_read = 0;
+static unsigned movie_write = 0;
+static unsigned movie_count = 0;
+
+void sail_audio_reset(void)
+{
+    AcquireSRWLockExclusive(&movie_pcm_lock);
+    movie_read = movie_write = movie_count = 0;
+    ReleaseSRWLockExclusive(&movie_pcm_lock);
+}
+
+unsigned sail_audio_push(const float* pcm, unsigned frames)
+{
+    AcquireSRWLockExclusive(&movie_pcm_lock);
+    unsigned n = 0;
+    while (n < frames && movie_count < MOVIE_PCM_CAPACITY) {
+        movie_pcm[movie_write * 2] = pcm[n * 2];
+        movie_pcm[movie_write * 2 + 1] = pcm[n * 2 + 1];
+        movie_write = (movie_write + 1) % MOVIE_PCM_CAPACITY;
+        movie_count++;
+        n++;
+    }
+    ReleaseSRWLockExclusive(&movie_pcm_lock);
+    return n;
+}
+
+static void sail_audio_mix(void)
+{
+    AcquireSRWLockExclusive(&movie_pcm_lock);
+    for (unsigned i = 0; i < CELL_AUDIO_BLOCK_SAMPLES && movie_count; i++) {
+        s_mix_buffer[i * 2] += movie_pcm[movie_read * 2];
+        s_mix_buffer[i * 2 + 1] += movie_pcm[movie_read * 2 + 1];
+        movie_read = (movie_read + 1) % MOVIE_PCM_CAPACITY;
+        movie_count--;
+    }
+    ReleaseSRWLockExclusive(&movie_pcm_lock);
+}
+#endif
+
+
 /* ---------------------------------------------------------------------------
  * Host audio output backend
  * -----------------------------------------------------------------------*/
@@ -548,6 +593,10 @@ static void audio_mix_one_block(void)
     }
 
     mutex_unlock(&s_audio_mutex);
+
+#ifdef _WIN32
+    sail_audio_mix();
+#endif
 
     /* Clip to [-1.0, 1.0] */
     for (u32 i = 0; i < CELL_AUDIO_BLOCK_SAMPLES * 2; i++) {

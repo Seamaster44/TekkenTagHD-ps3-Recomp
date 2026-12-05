@@ -87,3 +87,13 @@ int main() {
     CHECK(call(BOOT,0x3000,0x3333)==0);CHECK(events.empty());
     std::printf("%u checks PASS\n",checks);return 0;
 }
+
+extern "C" int cellfs_translate_path(const char*, char*, size_t) { return -1; }
+
+extern "C" uint32_t sail_alloc_guest_scratch(void) { std::abort(); }
+
+extern "C" int ppu_guest_call_ct_checked(
+    uint32_t, uint32_t,
+    uint64_t, uint64_t, uint64_t, uint64_t,
+    uint64_t, uint64_t, uint64_t, uint64_t,
+    uint64_t*) { std::abort(); }

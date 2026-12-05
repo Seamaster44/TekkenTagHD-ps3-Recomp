@@ -106,7 +106,7 @@ static uint32_t user_address(uint32_t size, uint32_t alignment)
  * is the process's main pool. A container's memory already came out of that
  * pool when it was created, so its allocations are charged to the container
  * alone (its used_size), checked against its total. */
-static int64_t memory_allocate(uint64_t requested, uint32_t flags, uint32_t cid, uint32_t addr_out)
+static int64_t memory_allocate(uint64_t requested, uint32_t flags, uint32_t cid, uint32_t addr_out, uint32_t* host_out)
 {
     uint32_t alignment = (flags & SYS_MEMORY_PAGE_SIZE_1M) ? 0x100000u : 0x10000u;
     uint64_t rounded = (requested + alignment - 1u) & ~(uint64_t)(alignment - 1u);
@@ -136,12 +136,13 @@ static int64_t memory_allocate(uint64_t requested, uint32_t flags, uint32_t cid,
     bump_unlock();
     fprintf(stderr, "[sys_memory] allocate(size=0x%X, flags=0x%X, cid=%u) -> 0x%08X\n", size, flags, cid, addr);
     if (addr_out) write_be32(addr_out, addr);
+    if (host_out) *host_out = addr;
     return CELL_OK;
 }
 
 int64_t sys_memory_allocate(ppu_context* ctx)
 {
-    return memory_allocate(LV2_ARG_U64(ctx, 0), LV2_ARG_U32(ctx, 1), 0, LV2_ARG_PTR(ctx, 2));
+    return memory_allocate(LV2_ARG_U64(ctx, 0), LV2_ARG_U32(ctx, 1), 0, LV2_ARG_PTR(ctx, 2), NULL);
 }
 
 /* ---------------------------------------------------------------------------
@@ -158,10 +159,10 @@ int64_t sys_memory_allocate_from_container(ppu_context* ctx)
 {
     uint32_t cid = LV2_ARG_U32(ctx, 1);
     if (cid == SYS_MEMORY_CONTAINER_DEFAULT)
-        return memory_allocate(LV2_ARG_U64(ctx, 0), LV2_ARG_U32(ctx, 2), 0, LV2_ARG_PTR(ctx, 3));
+        return memory_allocate(LV2_ARG_U64(ctx, 0), LV2_ARG_U32(ctx, 2), 0, LV2_ARG_PTR(ctx, 3), NULL);
     if (cid == 0 || cid > SYS_MEMORY_CONTAINER_MAX || !g_sys_mem_containers[cid - 1].active)
         return (int64_t)(int32_t)CELL_ESRCH;
-    return memory_allocate(LV2_ARG_U64(ctx, 0), LV2_ARG_U32(ctx, 2), cid, LV2_ARG_PTR(ctx, 3));
+    return memory_allocate(LV2_ARG_U64(ctx, 0), LV2_ARG_U32(ctx, 2), cid, LV2_ARG_PTR(ctx, 3), NULL);
 }
 
 /* ---------------------------------------------------------------------------
@@ -625,4 +626,13 @@ void sys_memory_init(lv2_syscall_table* tbl)
     lv2_syscall_register(tbl, SYS_MMAPPER_MAP_SHARED_MEMORY,  sys_mmapper_map_shared_memory);
     lv2_syscall_register(tbl, 341, sys_mmapper_allocate_memory);
     lv2_syscall_register(tbl, 342, sys_mmapper_allocate_memory_from_container);
+}
+
+
+uint32_t sail_alloc_guest_scratch(void)
+{
+    uint32_t addr = 0;
+    if (memory_allocate(0x10000, 0, 0, 0, &addr) != CELL_OK)
+        return 0;
+    return addr;
 }
