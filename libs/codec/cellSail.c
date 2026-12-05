@@ -233,7 +233,14 @@ s32 cellSailPlayerStart(CellSailPlayerHandle handle, u32 command, u64 userParam)
               SAIL_ST_START_TRANSITION,
               SAIL_ST_RUNNING, userParam);
 
+#if defined(_WIN32) && defined(PS3RECOMP_FFMPEG_RUNTIME)
     printf("[SAIL PLAYER] Playback remains RUNNING\n");
+#else
+    /* No movie decoder: preserve the legacy completion behavior. */
+    s_sail_players[_sp].state = CELL_SAIL_PLAYER_STATE_FINISHED;
+    sail_notify(_sp, SAIL_EV_STATE_CHANGED, 0, SAIL_ST_STOP_TRANSITION, 0);
+    sail_notify(_sp, SAIL_EV_STATE_CHANGED, 0, SAIL_ST_OPENED, 0);
+#endif
     return CELL_OK;
 }
 

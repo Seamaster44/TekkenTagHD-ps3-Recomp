@@ -129,3 +129,15 @@ uint32_t g_spu_image_span = 0;
 void ppu_dump_bctrl_ring(uint32_t a, const char* tag) { (void)a; (void)tag; }
 uint32_t ps3_spu_image_source_ea(uint32_t img_ea) { return img_ea; }
 
+/* No lifted guest is available in the standalone host. */
+int ppu_guest_call_ct_checked(uint32_t code, uint32_t toc,
+    uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
+    uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
+    uint64_t* result)
+{
+    (void)code; (void)toc;
+    (void)a0; (void)a1; (void)a2; (void)a3;
+    (void)a4; (void)a5; (void)a6; (void)a7;
+    if (result) *result = 0;
+    return 0;
+}

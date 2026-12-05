@@ -69,3 +69,11 @@ int main() {
  CHECK(call(INIT,0xFFF8,0x2000)==ARG);
  std::printf("%u allocator layout checks PASS\n",checks);return 0;
 }
+
+extern "C" uint32_t sail_alloc_guest_scratch(void) { std::abort(); }
+
+extern "C" int ppu_guest_call_ct_checked(
+    uint32_t, uint32_t,
+    uint64_t, uint64_t, uint64_t, uint64_t,
+    uint64_t, uint64_t, uint64_t, uint64_t,
+    uint64_t*) { std::abort(); }
