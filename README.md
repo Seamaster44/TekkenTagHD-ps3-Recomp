@@ -167,3 +167,17 @@ Developer-tested performance: 57-61 FPS with working cinematics, audio and contr
 System-level development tools must be installed separately. Game and firmware files are not included. Independent clean-machine validation remains pending.
 
 See [Build Guide](BUILD_GUIDE.md) and [AI Build Guide](AI_BUILD_GUIDE.md) for details.
+
+## Platform Support and Validation
+
+- Windows x64: developer-tested, 8/8 gameplay checks passed.
+- Performance: 57-61 FPS on the developer's test system.
+- Opening cinematics, audio, keyboard and gamepad: working.
+- Windows Debug and Release CI: passing.
+- Linux Vulkan CI: passing.
+- Linux and macOS gameplay: not validated.
+- Six Linux/macOS CI checks remain failing.
+- Independent clean-machine validation remains pending.
+
+This project currently targets Windows x64.
+Game files, firmware and generated game executables are not included.
