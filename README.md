@@ -1,11 +1,6 @@
-# TekkenTagHD-ps3-Recomp
+# Tekken Tag Tournament HD - Native PC Port
 
-Native Windows PC recompilation of Tekken Tag Tournament HD (PS3).
-
-Based on PS3Recomp by sp00nznet.
-
-## Current version
-v0.1.0-alpha
+Tekken Tag HD (TTT HD) for Windows PC using PS3 static recompilation. Vulkan graphics, 60 FPS target, cinematic and audio support, keyboard and gamepad controls, and automated installation with ChatGPT.
 
 ## Features
 - Native Windows x64 execution
