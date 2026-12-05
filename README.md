@@ -91,3 +91,47 @@ Users must provide their own legally obtained game files.
 This repository does not distribute copyrighted game packages,
 original game executables, firmware or game assets.
 
+
+## CinemaFix and NextGen Launcher
+
+Development update:
+
+- Improved cinematic playback and audio synchronization.
+- Vulkan rendering and frame pacing improvements.
+- Independent Player 1 and Player 2 controls.
+- Configurable keyboard and gamepad mappings.
+- Portable game and firmware paths.
+- Automatic NTFS junction management.
+- Optional shared ATRAC decoder library.
+- Automatic FFmpeg runtime download with SHA256 verification.
+- Windows installer with selectable installation directory.
+
+### Shared ATRAC configuration
+
+Enable these options in the existing CMake build configuration:
+
+    -DPS3RECOMP_ATRAC_LGPL=ON
+    -DPS3RECOMP_ATRAC_SHARED=ON
+    -DPORT_ENABLE_SPU=ON
+
+### Build the Windows launcher
+
+    powershell -ExecutionPolicy Bypass -File launcher/NextGen/Build.ps1
+
+### Build a local installer
+
+    powershell -ExecutionPolicy Bypass -File packaging/NextGen/Build.ps1 -Engine "PATH_TO_ENGINE_EXE" -AtracDll "PATH_TO_ATRAC_DLL"
+
+The installer requires locally built engine binaries.
+Game files, firmware and FFmpeg binaries are not included
+in the installer source package.
+
+Users must provide their own lawfully obtained game and
+firmware files.
+
+The Windows launcher has been rebuilt successfully.
+The complete engine rebuild from this repository update
+still requires verification.
+
+This is an unofficial development project.
+

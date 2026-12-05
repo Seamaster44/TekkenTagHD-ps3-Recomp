@@ -3611,7 +3611,11 @@ static void eng_point_row(float row[RSX_VP_POINT_SIZE_ROW_FLOATS])
     row[3] = 0.0f;
 }
 
-static void sink_end(void* user, const rsx_dispatch* r)
+
+static unsigned long long perf_end_ns, perf_draw_ns, perf_present_ns;
+static unsigned perf_ends, perf_draws, perf_presents;
+
+static void sink_end_impl(void* user, const rsx_dispatch* r)
 {
 #ifdef RSX_DRAW_ENGINE_TEXTURE_DECODE_TEST
     /* Reproduce the measured fork's existing within-draw-only memo as a
@@ -3865,8 +3869,11 @@ static void sink_end(void* user, const rsx_dispatch* r)
     }
 
     const u32 uploaded = indexed ? dc.n_verts : n_draw;
+    unsigned long long draw_t = eng_churn_now_ns();
     g.be->draw(g.be->user, topology, dc.verts, uploaded, layout.stride,
                indexed ? g.indices : NULL, indexed ? n_draw : 0);
+    perf_draw_ns += eng_churn_now_ns() - draw_t;
+    perf_draws++;
     /* Counted only when the draw ran the guest's OWN programs, which is what
      * the test hook means: a draw through the built-in pair is a draw, not
      * evidence that the decompile-translate-compile path worked. */
@@ -3877,6 +3884,15 @@ static void sink_end(void* user, const rsx_dispatch* r)
         g.zdepths[zslot].had_write = 1;
         eng_zdepth_wrote(zslot, &sf);
     }
+}
+
+
+static void sink_end(void* user, const rsx_dispatch* r)
+{
+    unsigned long long t = eng_churn_now_ns();
+    sink_end_impl(user, r);
+    perf_end_ns += eng_churn_now_ns() - t;
+    perf_ends++;
 }
 
 static void sink_clear(void* user, const rsx_dispatch* r, u32 mask)
@@ -4033,7 +4049,23 @@ static void eng_present(u32 buffer_id)
     }
     pd_present(target);
     g.last_present_surface = target;
+
+unsigned long long present_t = eng_churn_now_ns();
     g.be->present(g.be->user, g.surfaces[target].handle);
+    perf_present_ns += eng_churn_now_ns() - present_t;
+
+    if (++perf_presents >= 120) {
+        fprintf(stderr,
+            "[ENGINE PERF] end=%.2f ms/frame draw=%.2f ms/frame present=%.2f ms/frame draws/frame=%.1f ends/frame=%.1f\n",
+            perf_end_ns / 120e6,
+            perf_draw_ns / 120e6,
+            perf_present_ns / 120e6,
+            perf_draws / 120.0,
+            perf_ends / 120.0);
+        perf_end_ns = perf_draw_ns = perf_present_ns = 0;
+        perf_ends = perf_draws = perf_presents = 0;
+    }
+
     g.frames++;
     g.pass_serial++;    /* a frame ends every pass: no copy is shared into the next */
     s_dbz_pass_key = 0;   /* a present ends the pass (eng_dbz_pass_note) */

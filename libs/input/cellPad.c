@@ -223,14 +223,14 @@ static int pad_host_window_focused(void)
     return pid == GetCurrentProcessId();
 }
 static int pad_key_down(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
-#define PADKEY_UP VK_UP
-#define PADKEY_DOWN VK_DOWN
-#define PADKEY_LEFT VK_LEFT
-#define PADKEY_RIGHT VK_RIGHT
-#define PADKEY_Z 'T'
-#define PADKEY_X 'U'
-#define PADKEY_A 'G'
-#define PADKEY_S 'J'
+#define PADKEY_UP 'W'
+#define PADKEY_DOWN 'Z'
+#define PADKEY_LEFT 'A'
+#define PADKEY_RIGHT 'S'
+#define PADKEY_Z 'G'
+#define PADKEY_X 'J'
+#define PADKEY_A 'T'
+#define PADKEY_S 'U'
 #define PADKEY_Q 'K'
 #define PADKEY_W 'I'
 #define PADKEY_1 '4'
@@ -301,6 +301,55 @@ static int pad_key_down(int key)
 #define PADKEY_TAB SDL_SCANCODE_TAB
 #endif
 
+#if PAD_BACKEND_XINPUT
+static u16 ttt_extra_keyboard_combos(int player)
+{
+    static int loaded[2] = {0,0};
+    static int keys[2][5];
+
+    static const char* names[] = {
+        "LP_RP_LK",
+        "LP_RP_RK",
+        "LP_LK_RK",
+        "RP_LK_RK",
+        "LP_RP_LK_RK"
+    };
+
+    static const u16 masks[] = {
+        CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_TRIANGLE | CELL_PAD_CTRL_CROSS,
+        CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_TRIANGLE | CELL_PAD_CTRL_CIRCLE,
+        CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_CROSS | CELL_PAD_CTRL_CIRCLE,
+        CELL_PAD_CTRL_TRIANGLE | CELL_PAD_CTRL_CROSS | CELL_PAD_CTRL_CIRCLE,
+        CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_TRIANGLE |
+        CELL_PAD_CTRL_CROSS | CELL_PAD_CTRL_CIRCLE
+    };
+
+    if (!loaded[player]) {
+        for (int j = 0; j < 5; j++) {
+            char name[64];
+            snprintf(name, sizeof name,
+                     "TTT_P%d_%s", player + 1, names[j]);
+
+            const char* value = getenv(name);
+            if (value && *value) {
+                char* end;
+                long vk = strtol(value, &end, 10);
+                if (!*end && vk >= 1 && vk <= 254)
+                    keys[player][j] = (int)vk;
+            }
+        }
+        loaded[player] = 1;
+    }
+
+    u16 buttons = 0;
+
+    for (int j = 0; j < 5; j++)
+        if (keys[player][j] && pad_key_down(keys[player][j]))
+            buttons |= masks[j];
+
+    return buttons;
+}
+#endif
 static void pad_poll_keyboard(void)
 {
     static int off = -1;
@@ -318,20 +367,62 @@ static void pad_poll_keyboard(void)
         return;
     }
 
-    static const struct { int vk; u16 btn; } map[] = {
+    static struct { int vk; u16 btn; } map[] = {
         { PADKEY_UP,     CELL_PAD_CTRL_UP },      { PADKEY_DOWN,  CELL_PAD_CTRL_DOWN },
         { PADKEY_LEFT,   CELL_PAD_CTRL_LEFT },    { PADKEY_RIGHT, CELL_PAD_CTRL_RIGHT },
         { PADKEY_Z,      CELL_PAD_CTRL_CROSS },   { PADKEY_X,     CELL_PAD_CTRL_CIRCLE },
         { PADKEY_A,      CELL_PAD_CTRL_SQUARE },  { PADKEY_S,     CELL_PAD_CTRL_TRIANGLE },
-        { PADKEY_Q,      CELL_PAD_CTRL_L1 },      { PADKEY_W,     CELL_PAD_CTRL_R1 },
+        #if PAD_BACKEND_XINPUT
+        { 'Y', CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_TRIANGLE },
+        { 'H', CELL_PAD_CTRL_CROSS | CELL_PAD_CTRL_CIRCLE },
+        { 'K', CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_CROSS },
+        { 'I', CELL_PAD_CTRL_TRIANGLE | CELL_PAD_CTRL_CIRCLE },
+        { 'L', CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_CIRCLE },
+        { 'O', CELL_PAD_CTRL_CROSS | CELL_PAD_CTRL_TRIANGLE },
+        { 'R', CELL_PAD_CTRL_R1 },
+#else
+        { PADKEY_Q, CELL_PAD_CTRL_L1 },
+        { PADKEY_W, CELL_PAD_CTRL_R1 },
+#endif
         { PADKEY_1,      CELL_PAD_CTRL_L2 },      { PADKEY_2,     CELL_PAD_CTRL_R2 },
         { PADKEY_RETURN, CELL_PAD_CTRL_START },   { PADKEY_TAB,   CELL_PAD_CTRL_SELECT },
     };
+
+#if PAD_BACKEND_XINPUT
+    static int keys_loaded = 0;
+    if (!keys_loaded) {
+        const char* names[] = {
+            "UP", "DOWN", "LEFT", "RIGHT",
+            "LK", "RK", "LP", "RP",
+            "LP_RP", "LK_RK", "LP_LK",
+            "RP_RK", "LP_RK", "LK_RP",
+            "TAG", "L2", "R2", "START", "SELECT"
+        };
+
+        for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+            char envname[64];
+            snprintf(envname, sizeof envname, "TTT_P1_%s", names[i]);
+            const char* value = getenv(envname);
+
+            if (value && *value) {
+                char* end;
+                long key = strtol(value, &end, 10);
+                if (!*end && key >= 1 && key <= 254)
+                    map[i].vk = (int)key;
+            }
+        }
+
+        keys_loaded = 1;
+    }
+#endif
 
     u16 btns = 0;
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
         if (pad_key_down(map[i].vk)) btns |= map[i].btn;
 
+#if PAD_BACKEND_XINPUT
+    btns |= ttt_extra_keyboard_combos(0);
+#endif
     hs->buttons   = btns;
     hs->connected = 1;
     hs->analog_lx = 128;
@@ -415,10 +506,76 @@ static u8 pad_xinput_stick_to_u8(short raw, short deadzone)
 #define PAD_EMPTY_RECHECK_MS 1000
 static unsigned long long s_pad_empty_until[PAD_MAX_HOST_PORTS];
 
+static u16 ttt_xinput_remap(
+    int player, const XINPUT_GAMEPAD* gp)
+{
+    static int loaded[2] = {0,0};
+
+    static unsigned masks[2][16] = {
+        {1,2,4,8,16,32,64,128,256,512,1024,2048,
+         4096,8192,16384,32768},
+        {1,2,4,8,16,32,64,128,256,512,1024,2048,
+         4096,8192,16384,32768}
+    };
+
+    static const char* names[] = {
+        "BACK","LS","RS","START",
+        "UP","RIGHT","DOWN","LEFT",
+        "LT","RT","LB","RB",
+        "Y","B","A","X"
+    };
+
+    if (!loaded[player]) {
+        for (int j = 0; j < 16; j++) {
+            char name[64];
+            snprintf(name, sizeof name,
+                     "TTT_GP%d_%s", player + 1, names[j]);
+
+            const char* value = getenv(name);
+
+            if (value && *value) {
+                char* end;
+                long mask = strtol(value, &end, 10);
+
+                if (!*end && mask >= 0 && mask <= 65535)
+                    masks[player][j] = (unsigned)mask;
+            }
+        }
+        loaded[player] = 1;
+    }
+
+    int pressed[16] = {
+        !!(gp->wButtons & XINPUT_GAMEPAD_BACK),
+        !!(gp->wButtons & XINPUT_GAMEPAD_LEFT_THUMB),
+        !!(gp->wButtons & XINPUT_GAMEPAD_RIGHT_THUMB),
+        !!(gp->wButtons & XINPUT_GAMEPAD_START),
+        !!(gp->wButtons & XINPUT_GAMEPAD_DPAD_UP),
+        !!(gp->wButtons & XINPUT_GAMEPAD_DPAD_RIGHT),
+        !!(gp->wButtons & XINPUT_GAMEPAD_DPAD_DOWN),
+        !!(gp->wButtons & XINPUT_GAMEPAD_DPAD_LEFT),
+        gp->bLeftTrigger > PAD_TRIGGER_THRESHOLD,
+        gp->bRightTrigger > PAD_TRIGGER_THRESHOLD,
+        !!(gp->wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER),
+        !!(gp->wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER),
+        !!(gp->wButtons & XINPUT_GAMEPAD_Y),
+        !!(gp->wButtons & XINPUT_GAMEPAD_B),
+        !!(gp->wButtons & XINPUT_GAMEPAD_A),
+        !!(gp->wButtons & XINPUT_GAMEPAD_X)
+    };
+
+    u16 buttons = 0;
+
+    for (int j = 0; j < 16; j++)
+        if (pressed[j])
+            buttons |= (u16)masks[player][j];
+
+    return buttons;
+}
 static void pad_poll_xinput(void)
 {
     const unsigned long long now = pad_now_ms();
     for (int i = 0; i < PAD_MAX_HOST_PORTS; i++) {
+
         if (s_pad_empty_until[i] && now < s_pad_empty_until[i]) {
             s_host_state[i].connected = 0;
             continue;
@@ -458,6 +615,9 @@ static void pad_poll_xinput(void)
         if (gp->wButtons & XINPUT_GAMEPAD_A)              btns |= CELL_PAD_CTRL_CROSS;
         if (gp->wButtons & XINPUT_GAMEPAD_X)              btns |= CELL_PAD_CTRL_SQUARE;
 
+        if (i < 2)
+            btns = ttt_xinput_remap(i, gp);
+
         s_host_state[i].buttons = btns;
 
         /* Analog sticks. PS3 Y axis is inverted vs XInput (up = 0). Reflect about
@@ -470,8 +630,12 @@ static void pad_poll_xinput(void)
         s_host_state[i].analog_ry = (u8)(256 - pad_xinput_stick_to_u8(gp->sThumbRY, PAD_STICK_DEADZONE));
 
         /* Triggers */
-        s_host_state[i].trigger_l2 = gp->bLeftTrigger;
-        s_host_state[i].trigger_r2 = gp->bRightTrigger;
+        s_host_state[i].trigger_l2 = i < 2
+            ? ((btns & CELL_PAD_CTRL_L2) ? 255 : 0)
+            : gp->bLeftTrigger;
+        s_host_state[i].trigger_r2 = i < 2
+            ? ((btns & CELL_PAD_CTRL_R2) ? 255 : 0)
+            : gp->bRightTrigger;
 
         /* Pressure-sensitive buttons: XInput has digital only, so 0 or 255 */
         s_host_state[i].press_up       = (btns & CELL_PAD_CTRL_UP)       ? 255 : 0;
@@ -773,7 +937,7 @@ static void pad_shutdown_backend(void)
  * 4 ms is 250 Hz, well above the 60 Hz a title can actually observe (and above
  * a real DualShock 3's own report rate), so no game can tell the difference,
  * including one sampling for button-press edges. */
-#define PAD_POLL_INTERVAL_MS 4
+#define PAD_POLL_INTERVAL_MS 8
 
 static unsigned long long pad_now_ms(void)
 {
@@ -786,6 +950,85 @@ static unsigned long long pad_now_ms(void)
            (unsigned long long)ts.tv_nsec / 1000000ull;
 #endif
 }
+
+#if PAD_BACKEND_XINPUT
+static void pad_poll_keyboard_p2(void)
+{
+    static int enabled = -1;
+    if (enabled < 0) {
+        const char* v = getenv("TTT_P2_ENABLE");
+        enabled = v && strcmp(v, "1") == 0 &&
+                  !getenv("PAD_NO_KEYBOARD");
+    }
+
+    if (!enabled || s_host_state[1].connected) return;
+
+    static struct { int vk; u16 btn; } map[] = {
+        { VK_UP, CELL_PAD_CTRL_UP },
+        { VK_DOWN, CELL_PAD_CTRL_DOWN },
+        { VK_LEFT, CELL_PAD_CTRL_LEFT },
+        { VK_RIGHT, CELL_PAD_CTRL_RIGHT },
+        { VK_NUMPAD7, CELL_PAD_CTRL_SQUARE },
+        { VK_NUMPAD9, CELL_PAD_CTRL_TRIANGLE },
+        { VK_NUMPAD4, CELL_PAD_CTRL_CROSS },
+        { VK_NUMPAD6, CELL_PAD_CTRL_CIRCLE },
+        { VK_NUMPAD8, CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_TRIANGLE },
+        { VK_NUMPAD5, CELL_PAD_CTRL_CROSS | CELL_PAD_CTRL_CIRCLE },
+        { VK_NUMPAD0, CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_CROSS },
+        { VK_DECIMAL, CELL_PAD_CTRL_TRIANGLE | CELL_PAD_CTRL_CIRCLE },
+        { VK_NUMPAD1, CELL_PAD_CTRL_SQUARE | CELL_PAD_CTRL_CIRCLE },
+        { VK_NUMPAD2, CELL_PAD_CTRL_CROSS | CELL_PAD_CTRL_TRIANGLE },
+        { VK_ADD, CELL_PAD_CTRL_R1 },
+        { VK_DIVIDE, CELL_PAD_CTRL_L2 },
+        { VK_MULTIPLY, CELL_PAD_CTRL_R2 },
+        { '4', CELL_PAD_CTRL_START },
+        { '2', CELL_PAD_CTRL_SELECT }
+    };
+
+    static int keys_loaded = 0;
+    if (!keys_loaded) {
+        const char* names[] = {
+            "UP", "DOWN", "LEFT", "RIGHT",
+            "LP", "RP", "LK", "RK",
+            "LP_RP", "LK_RK", "LP_LK",
+            "RP_RK", "LP_RK", "LK_RP",
+            "TAG", "L2", "R2", "START", "SELECT"
+        };
+
+        for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+            char envname[64];
+            snprintf(envname, sizeof envname, "TTT_P2_%s", names[i]);
+            const char* value = getenv(envname);
+            if (value && *value) {
+                char* end;
+                long key = strtol(value, &end, 10);
+                if (!*end && key >= 1 && key <= 254)
+                    map[i].vk = (int)key;
+            }
+        }
+        keys_loaded = 1;
+    }
+
+    PadHostState* hs = &s_host_state[1];
+    u16 btns = 0;
+
+    if (pad_host_window_focused()) {
+        for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+            if (pad_key_down(map[i].vk))
+                btns |= map[i].btn;
+    }
+
+    if (pad_host_window_focused())
+        btns |= ttt_extra_keyboard_combos(1);
+
+    hs->buttons = btns;
+    hs->connected = 1;
+    hs->analog_lx = hs->analog_ly = 128;
+    hs->analog_rx = hs->analog_ry = 128;
+    hs->trigger_l2 = (btns & CELL_PAD_CTRL_L2) ? 255 : 0;
+    hs->trigger_r2 = (btns & CELL_PAD_CTRL_R2) ? 255 : 0;
+}
+#endif
 
 static void pad_poll_backend(void)
 {
@@ -805,6 +1048,9 @@ static void pad_poll_backend(void)
     pad_poll_sdl2();
 #endif
     if (!s_host_state[0].connected) pad_poll_keyboard();
+#if PAD_BACKEND_XINPUT
+    pad_poll_keyboard_p2();
+#endif
     pad_track_assign();
     pad_unlock();
 }
@@ -984,7 +1230,7 @@ skip_inject: ;
 
     /* Digital buttons. hs->buttons packs both halves into one 16-bit mask
      * (SELECT=bit0..LEFT=bit7 = DIGITAL1; L2=bit8..SQUARE=bit15 = DIGITAL2).
-     * Split correctly — writing the whole value into DIGITAL1 with DIGITAL2=0
+     * Split correctly â€” writing the whole value into DIGITAL1 with DIGITAL2=0
      * left every face button (cross/circle/triangle/square, L1/L2/R1/R2) dead.
      * (via sagemono, PR #42) */
     data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] = (u16)(hs->buttons & 0xFF);
@@ -1228,7 +1474,7 @@ emit:
     return CELL_OK;
 }
 
-/* cellPadGetInfo (v1 API, NID 0x3AAAD464) — used by PSL1GHT's ioPadGetInfo.
+/* cellPadGetInfo (v1 API, NID 0x3AAAD464) â€” used by PSL1GHT's ioPadGetInfo.
  * Layout (RPCS3 cellPad.h CellPadInfo, all big-endian):
  *   +0x00 u32 max_connect        +0x04 u32 now_connect   +0x08 u32 system_info
  *   +0x0C u16 vendor_id[127]     +0x10A u16 product_id[127] +0x208 u8 status[127]

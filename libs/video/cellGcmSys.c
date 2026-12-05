@@ -900,8 +900,8 @@ static int gcm_flip_adaptive(void)
 static void gcm_flip_adaptive_poll(void)
 {
     if (!gcm_flip_adaptive()) return;
-    const u64 now = s_flip_clock();
     FLIP_LOCK();
+    const u64 now = s_flip_clock();
     const int due = !s_flip_done_any || now - s_flip_done_ns >= GCM_FLIP_PERIOD_NS;
     const int complete = due && s_flip_status == CELL_GCM_FLIP_STATUS_WAITING && gcm_flip_executed_take();
     if (complete) { s_flip_tick_seq = s_flip_req_seq; s_flip_done_ns = now; s_flip_done_any = 1; }
@@ -2299,12 +2299,19 @@ void cellGcm_rsx_process_fifo(void)
     wprof_note_walker();
     g_gcm_drain_tid = GetCurrentThreadId();
     const uint64_t ft_t0 = PS3_FT_ON() ? ps3_ft_now() : 0;
+    const uint64_t lock_start = ps3_ft_now();
     AcquireSRWLockExclusive(&s_gcm_fifo_lock);
+    const uint64_t lock_end = ps3_ft_now();
     gcm_report_clock* rc = gcm_report_clock_get();
     if (rc->scale < 1.0) gcm_report_clock_drain_begin(rc, get_timestamp_ns());
     gcm_rsx_process_fifo_unlocked();
     if (rc->scale < 1.0) gcm_report_clock_drain_end(rc, get_timestamp_ns());
+    const uint64_t work_end = ps3_ft_now();
     ReleaseSRWLockExclusive(&s_gcm_fifo_lock);
+    if (work_end - lock_start >= 10000000ull)
+        fprintf(stderr, "[FIFO TIMING] lock=%.3f ms work=%.3f ms\n",
+            (double)(lock_end - lock_start) / 1e6,
+            (double)(work_end - lock_end) / 1e6);
     if (ft_t0) {
         const uint64_t t1 = ps3_ft_now();
         if (t1 - ft_t0 >= ps3_ft_min_ns())
@@ -2340,6 +2347,19 @@ static int gcm_get_eq_put(void)
  * drain: the walker hands every data word through these checks, a million a
  * second in God of War HD gameplay, and it used to test each switch on its
  * own for every word. */
+static int gcm_nop_skip_enabled(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = !(getenv("GCM_SUBCH7") ||
+               getenv("GCM_OBJDBG") ||
+               getenv("GCM_SUBCH_GATE") ||
+               getenv("GCM_WORD_STATS") ||
+               getenv("GCM_VAL_WATCH") ||
+               getenv("GCM_METHOD_HIST") ||
+               getenv("RSX_LIVE_FEED_DBG"));
+    return on;
+}
 static int gcm_word_diag(void)
 {
     static int on = -1;
@@ -2472,6 +2492,7 @@ static void gcm_rsx_process_fifo_unlocked(void)
     if (!s_gcm_context_ea && !s_gcm_syscall_mode) return;
     if (!s_inited) { rsx_state_init(&s_state); s_inited = 1; }
     const int wdiag = gcm_word_diag();
+    const int debug_words = !gcm_nop_skip_enabled();
     /* rsx_state feeds only the legacy vtable backend. With the draw engine
      * up and no vtable registered, the state it builds is never read, and the
      * only methods worth handing it are the ones with effects outside it
@@ -2655,7 +2676,7 @@ static void gcm_rsx_process_fifo_unlocked(void)
          * skip is a faster decode, not a bigger tick, and VF5 depends on the
          * walker yielding at the cap (it lost 7 milestones when a whole run
          * cost one word). */
-        if (!w && !wdiag) {
+        if (!w && gcm_nop_skip_enabled()) {
             const u32 page_end = (s_fifo_getoff | 0xFFFFFu) + 1u;
             const u32 lim = (put > s_fifo_getoff && put < page_end) ? put : page_end;
             u32 off = s_fifo_getoff + 4u, nea = ea + 4u;
@@ -2937,8 +2958,15 @@ static void gcm_rsx_process_fifo_unlocked(void)
                     continue;
                 }
             }
+            const u32 run_io = s_fifo_getoff + 4;
+            const u32 run_ea =
+                (count && (run_io >> 20) ==
+                ((s_fifo_getoff + count * 4) >> 20))
+                ? gcm_io2ea(run_io) : 0;
+
             for (u32 i = 0; i < count; i++) {
-                u32 dea = gcm_io2ea(s_fifo_getoff + 4 + i * 4);
+                u32 dea = run_ea ? run_ea + i * 4 :
+                    gcm_io2ea(run_io + i * 4);
                 if (!dea) break;
                 u32 m = (type == 0) ? method + i * 4 : method;
                 /* GCM_SET_USER_COMMAND is method 0xEB00, which this decode
@@ -2947,7 +2975,7 @@ static void gcm_rsx_process_fifo_unlocked(void)
                  * is not a 2D method at all: it tells the RSX to raise a
                  * USER_CMD interrupt, which is what ps1_netemu's flip path
                  * blocks on. */
-                if (wdiag) { static int sd = -1; static unsigned long s7 = 0;
+                if (debug_words) { static int sd = -1; static unsigned long s7 = 0;
                   if (sd < 0) sd = getenv("GCM_SUBCH7") ? 1 : 0;
                   if (sd && subch == 7 && (PS3_LOG_FIRST(s7, 16)))
                       fprintf(stderr, "[subch7] method=0x%04X data=0x%08X\n",
@@ -2973,7 +3001,7 @@ static void gcm_rsx_process_fifo_unlocked(void)
                  * title binds to a subchannel is what says which engine that
                  * subchannel drives; comparing subchannel 1 against subchannel 0
                  * turns the routing below from a guess into a reading. */
-                if (wdiag) { static int od = -1;
+                if (debug_words) { static int od = -1;
                   if (od < 0) { const char* e = getenv("GCM_OBJDBG"); od = e ? 1 : 0; }
                   if (od && m == 0) {
                       static unsigned seen[8]; static int have[8];
@@ -2999,7 +3027,7 @@ static void gcm_rsx_process_fifo_unlocked(void)
                  */
                 /* GCM_SUBCH_GATE=<file>: while <file> exists, log every method on a
                  * non-zero subchannel -- what each binding slot actually carries. */
-                if (wdiag) { static const char* sg = (const char*)-1; static unsigned poll; static int open_g;
+                if (debug_words) { static const char* sg = (const char*)-1; static unsigned poll; static int open_g;
                   if (sg == (const char*)-1) sg = getenv("GCM_SUBCH_GATE");
                   const u32 cm3 = m & 0x1FFCu;
                   /* GCM_VAL_WATCH=<hex>: every FIFO word carrying that value, any method. */
@@ -3029,7 +3057,7 @@ static void gcm_rsx_process_fifo_unlocked(void)
                 /* GCM_METHOD_HIST=<secs>: every <secs>, the most frequent
                  * (subchannel, method) pairs dispatched since the last report --
                  * what a frame is actually made of when nothing draws. */
-                if (wdiag) { static int hs = -1; static u32 cnt[8][0x800]; static unsigned long long t0;
+                if (debug_words) { static int hs = -1; static u32 cnt[8][0x800]; static unsigned long long t0;
                   if (hs < 0) { const char* e = getenv("GCM_METHOD_HIST"); hs = e ? atoi(e) : 0; }
                   if (hs > 0) {
                       cnt[subch & 7][(m & 0x1FFCu) >> 2]++;
@@ -3057,12 +3085,34 @@ static void gcm_rsx_process_fifo_unlocked(void)
                  * same reason the live engine does, and masks them itself. */
                 if (wdiag) { static int eng = -1;
                   if (eng < 0) eng = rsx_draw_engine_enabled();
-                  if (eng) rsx_draw_engine_method((subch << 13) | m, vm_read32(dea)); }
+                  if (eng) {
+    static int prof = -1;
+    if (prof < 0) prof = getenv("TTT_RSX_PROFILE") ? 1 : 0;
+    if (prof) {
+        static uint64_t total = 0, start = 0;
+        static unsigned calls = 0;
+        uint64_t t0 = ps3_ft_now();
+        rsx_draw_engine_method((subch << 13) | m, vm_read32(dea));
+        uint64_t t1 = ps3_ft_now();
+        total += t1 - t0;
+        calls++;
+        if (!start) start = t0;
+        if (t1 - start >= 1000000000ull) {
+            fprintf(stderr, "[RSX PROFILE] calls=%u engine=%.3f ms interval=%.3f ms\n",
+                calls, (double)total / 1e6, (double)(t1 - start) / 1e6);
+            total = 0;
+            calls = 0;
+            start = t1;
+        }
+    } else {
+        rsx_draw_engine_method((subch << 13) | m, vm_read32(dea));
+    }
+} }
 
                 /* RSX_LIVE_FEED_DBG=1: what the FIFO actually carries. Counted
                  * for any run, live engine or not, so the method stream and the
                  * backend's draw callbacks can be compared in one measurement. */
-                if (wdiag) { static int fdbg = -1;
+                if (debug_words) { static int fdbg = -1;
                   if (fdbg < 0) fdbg = getenv("RSX_LIVE_FEED_DBG") ? 1 : 0;
                   if (fdbg) {
                       static long long n_be = 0, n_va = 0, n_ia = 0, tick = 0;

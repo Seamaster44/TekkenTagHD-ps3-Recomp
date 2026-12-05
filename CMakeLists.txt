@@ -121,7 +121,16 @@ option(PS3RECOMP_ATRAC_LGPL "Link the LGPL-2.1 ATRAC3plus decoder (cellAtrac)" O
 if(PS3RECOMP_ATRAC_LGPL)
     file(GLOB AT3_SOURCES "third_party/at3_standalone/*.cpp")
     set_source_files_properties(${AT3_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")  # upstream code
-    list(APPEND HLE_SOURCES ${AT3_SOURCES})
+    option(PS3RECOMP_ATRAC_SHARED "Build ATRAC as shared library" OFF)
+    if(PS3RECOMP_ATRAC_SHARED)
+        add_library(atrac_decoder SHARED ${AT3_SOURCES})
+        set_target_properties(atrac_decoder PROPERTIES
+            WINDOWS_EXPORT_ALL_SYMBOLS ON
+            OUTPUT_NAME "atrac_decoder"
+        )
+    else()
+        list(APPEND HLE_SOURCES ${AT3_SOURCES})
+    endif()
 else()
     list(APPEND HLE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/at3_stub/at3_stub.c")
 endif()
@@ -155,6 +164,10 @@ add_library(ps3recomp_runtime STATIC
     ${HLE_SOURCES}
     ${RUNTIME_SOURCES}
 )
+if(PS3RECOMP_ATRAC_LGPL AND PS3RECOMP_ATRAC_SHARED)
+    target_link_libraries(ps3recomp_runtime PRIVATE atrac_decoder)
+endif()
+
 # cellFiber picks its host context path on this; nothing else reads it.
 if(PS3RECOMP_FIBER_BACKEND STREQUAL "aarch64")
     target_compile_definitions(ps3recomp_runtime PRIVATE PS3RECOMP_FIBER_HOST_AARCH64=1)

@@ -81,7 +81,7 @@ s32 cellSailPlayerCreate(const CellSailPlayerAttribute* attr,
 s32 cellSailPlayerDestroy(CellSailPlayerHandle handle);
 
 s32 cellSailPlayerBoot(CellSailPlayerHandle handle, u64 userParam);
-s32 cellSailPlayerOpenStream(CellSailPlayerHandle handle, const char* path);
+s32 cellSailPlayerOpenStream(CellSailPlayerHandle handle, u64 userParam);
 s32 cellSailPlayerCloseStream(CellSailPlayerHandle handle);
 
 s32 cellSailPlayerStart(CellSailPlayerHandle handle, u32 command, u64 userParam);

@@ -2535,7 +2535,7 @@ extern "C" void ppu_dump_guest_stack(ppu_context* ctx, const char* tag)
      * r28/r29 across a single debugging session -- each time after a run was
      * spent discovering the needed register was not printed. The file is 32
      * words; print it and stop guessing. This only runs when a dump fires. */
-    { char gr[400]; 
+    { char gr[400];
       for (int row = 0; row < 4; row++) {
           int gp2 = snprintf(gr, sizeof gr, "      r%-2d:", row * 8);
           for (int c = 0; c < 8; c++)
@@ -4537,4 +4537,3 @@ extern "C" void ppu_guest_callstack(const char* tag)
     (void)tag;
 #endif
 }
-
