@@ -156,7 +156,7 @@ int main(int argc, char** argv)
             VkBufferImageCopy region = { .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
                                          .imageExtent = { W, H, 1 } };
             pvkCmdCopyImageToBuffer(s_vk.cmd, s_vk.color.img, VK_IMAGE_LAYOUT_GENERAL, s_vk.readback.buf, 1, &region);
-            if (!vk_submit_and_wait()) {
+            if (!vk_submit_and_wait_profile(__func__)) {
                 vk_invalidate(&s_vk.readback);
                 shown_ok = !memcmp(s_vk.readback.ptr, out, sizeof out);
             }
