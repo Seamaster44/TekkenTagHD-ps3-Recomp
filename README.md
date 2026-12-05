@@ -1,4 +1,4 @@
-﻿# TekkenTagHD-ps3-Recomp
+# TekkenTagHD-ps3-Recomp
 
 Native Windows PC recompilation of Tekken Tag Tournament HD (PS3).
 
@@ -142,3 +142,33 @@ This is an unofficial development project.
 
 Manual clean build passed gameplay testing. Automated engine build and clean installer gameplay tests passed on 2026-12-05. Independent clean-machine validation remains pending.
 
+## How to Install
+
+### Install and Build with ChatGPT
+
+Open [ChatGPT](https://chatgpt.com/) and copy the following prompt:
+
+> Help me build and install Tekken Tag Tournament HD as a native Windows x64 application using this repository:
+>
+> https://github.com/Seamaster44/TekkenTagHD-ps3-Recomp/tree/update/cinemafix-v5
+>
+> Read BUILD_GUIDE.md, AI_BUILD_GUIDE.md, DEPENDENCIES.md and BUILD_VALIDATION.md.
+>
+> Guide me through the automated PowerShell build process using my own legally obtained NPUB30590 game files and PS3 firmware.
+>
+> Help me install dependencies, generate PPU/SPU code, compile the engine, build Setup.exe and Play.exe, and create the Windows installer.
+>
+> Provide consolidated PowerShell commands, verify each build result and troubleshoot errors.
+
+After building and installing:
+
+1. Open Setup.exe.
+2. Configure your game and firmware paths.
+3. Configure keyboard and gamepad controls.
+4. Launch the game with Play.exe.
+
+Developer-tested performance: 57-61 FPS with working cinematics, audio and controls.
+
+System-level development tools must be installed separately. Game and firmware files are not included. Independent clean-machine validation remains pending.
+
+See [Build Guide](BUILD_GUIDE.md) and [AI Build Guide](AI_BUILD_GUIDE.md) for details.
