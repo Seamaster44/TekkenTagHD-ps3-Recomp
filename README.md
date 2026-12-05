@@ -135,3 +135,10 @@ still requires verification.
 
 This is an unofficial development project.
 
+
+## Automated Windows Build
+
+[Build Guide](BUILD_GUIDE.md) | [AI Build Guide](AI_BUILD_GUIDE.md) | [Dependencies](DEPENDENCIES.md) | [Validation](BUILD_VALIDATION.md)
+
+Manual clean build passed gameplay testing. Automated engine build and clean installer gameplay tests passed on 2026-12-05. Independent clean-machine validation remains pending.
+

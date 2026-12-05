@@ -1,0 +1,13 @@
+{
+  "title": "Tekken Tag Tournament HD",
+  "title_id": "NPUB30590",
+  "elf_sha256": "975ED9B03AA3A664D912534ACDF4D391FE2A2132EEAD3D51B3FD1CE52498C42B",
+  "ppu_entry": "0x00010230",
+  "ppu_code_end": "0x002F25E8",
+  "spu_image_count": 1,
+  "spu_base": "0x3000",
+  "spu_offset": "0x100",
+  "spu_length": "0x104A0",
+  "expected_ppu_functions": 4958,
+  "expected_spu_functions": 802
+}
