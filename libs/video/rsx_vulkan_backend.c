@@ -3395,6 +3395,7 @@ static void vk_pt_start(void)
 /* The named surface becomes the frame: blit it onto the display image, then
  * the existing present does the readback, the PPM dump and the window. */
 
+#if defined(_WIN32) && defined(PS3RECOMP_FFMPEG_RUNTIME)
 extern u32 sail_movie_get_frame_ea(void);
 extern const u8* sail_movie_host_yuv(void);
 extern void sail_movie_read_lock(void);
@@ -3466,6 +3467,10 @@ static void vk_sail_movie_upload(vk_eng_obj* o)
         logged = 1;
     }
 }
+
+#else
+static void vk_sail_movie_upload(vk_eng_obj* o) { (void)o; }
+#endif
 
 static void vk_eng_present(void* user, u32 surface)
 {
