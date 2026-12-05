@@ -64,3 +64,39 @@ The supported EBOOT.elf generates 4715 OPD seeds locally.
 All 4715 seeds match the previously validated reference.
 The resulting 4958-function PPU map also matches exactly.
 No pre-extracted PPU seed file is required in the repository.
+
+## Final Windows Regression Test - 2026-12-05
+
+- Source commit: 41e3ef7ad0b5aa503479730756eb8952bdc9e471
+- Platform: Windows x64
+- Engine size: 41861120 bytes
+- Engine SHA256: 695B622827E3B4876745D670F83D67293B6B6CB3CED0C07E4C09523DC6D186F8
+- Vulkan: ON
+- FFmpeg: ON
+- SPU: ON
+- Shared ATRAC decoder: ON
+
+### Gameplay validation
+
+- Opening cinematic video: PASS
+- Opening cinematic audio: PASS
+- Main menu music: PASS
+- Character selection: PASS
+- Fight graphics and sound effects: PASS
+- Keyboard and gamepad: PASS
+- Performance: 57-61 FPS
+- Clean shutdown: PASS
+
+Result: 8/8 developer-reported gameplay checks passed.
+
+### CI status
+
+- Windows Debug and Release: PASS (2/2)
+- Linux Vulkan GCC and Clang: PASS (2/2)
+- Linux and macOS: six checks remain failing.
+- Linux and macOS gameplay support is not validated.
+- Windows is the primary supported target.
+
+Independent clean-machine validation remains pending.
+Compiler warnings remain unresolved.
+The final engine was incrementally rebuilt.
